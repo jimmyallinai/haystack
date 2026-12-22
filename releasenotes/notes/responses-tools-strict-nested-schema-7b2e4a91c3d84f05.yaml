@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    ``OpenAIResponsesChatGenerator`` (and ``AzureOpenAIResponsesChatGenerator``, which inherits
+    from it) now applies strict-mode schema constraints recursively when ``tools_strict=True``,
+    matching ``OpenAIChatGenerator``. Previously only the top-level tool parameters received
+    ``additionalProperties: false``, so nested object parameters kept optional properties out of
+    ``required`` and lacked ``additionalProperties: false``, which the Responses API rejects in
+    strict mode.

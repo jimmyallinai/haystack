@@ -486,6 +486,35 @@ class TestRun:
         # ...while the payload actually sent to the API still carries additionalProperties=False.
         assert api_args["tools"][0]["parameters"]["additionalProperties"] is False
 
+    def test_prepare_api_call_tools_strict_applies_to_nested_schemas(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("OPENAI_API_KEY", "test-api-key")
+        parameters = {
+            "type": "object",
+            "properties": {
+                "location": {
+                    "type": "object",
+                    "properties": {"city": {"type": "string"}, "zip": {"type": "string"}},
+                    "required": ["city"],
+                },
+                "days": {"type": "integer"},
+            },
+            "required": ["location"],
+        }
+        tool = Tool(name="weather", description="get the weather", parameters=parameters, function=print)
+
+        generator = OpenAIResponsesChatGenerator(tools_strict=True)
+        api_args = generator._prepare_api_call(messages=[ChatMessage.from_user("hi")], tools=[tool])
+
+        # Strict mode requires additionalProperties=False and every property in required
+        # at every nesting level, matching OpenAIChatGenerator's _make_schema_strict.
+        sent = api_args["tools"][0]["parameters"]
+        assert sent["additionalProperties"] is False
+        assert sent["required"] == ["location", "days"]
+        assert sent["properties"]["location"]["additionalProperties"] is False
+        assert sent["properties"]["location"]["required"] == ["city", "zip"]
+        # The tool's own schema must not be modified in place.
+        assert tool.parameters == parameters
+
     def test_run_with_wrong_model(self) -> None:
 
         mock_client = MagicMock()
